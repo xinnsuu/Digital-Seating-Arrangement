@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>School Seating Arrangement</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f2f5;
+      margin: 0;
+      padding: 0;
+    }
+    .navbar {
+      background: linear-gradient(to right, #6a11cb, #2575fc);
+      padding: 15px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .navbar button {
+      background: white;
+      border: none;
+      padding: 10px 15px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: 0.3s;
+    }
+    .navbar button:hover { background: #e6e6e6; }
+    .main { display: flex; padding: 20px; }
+    .sidebar {
+      width: 250px;
+      background: #fff;
+      padding: 15px;
+      border-radius: 8px;
+      box-shadow: 0 0 5px rgba(0,0,0,0.1);
+    }
+    .input-area { margin-bottom: 20px; }
+    .input-area input {
+      width: 100%;
+      padding: 8px;
+      margin-bottom: 10px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+    .btn {
+      background: #2575fc;
+      color: white;
+      padding: 8px 12px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    .btn:hover { background: #6a11cb; }
+    .student {
+      padding: 5px;
+      border-bottom: 1px solid #eee;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .classroom {
+      flex-grow: 1;
+      display: grid;
+      grid-template-columns: repeat(10, 80px);
+      grid-gap: 10px;
+      justify-content: center;
+      margin-left: 20px;
+    }
+    .seat {
+      width: 70px;
+      height: 70px;
+      background: white;
+      border: 2px solid #2575fc;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      text-align: center;
+      padding: 3px;
+      cursor: pointer;
+      transition: transform 0.2s, background 0.3s;
+      word-wrap: break-word;
+    }
+    .seat.occupied { background: #d1e7ff; border-color: #6a11cb; }
+    @media print {
+      body * { visibility: hidden; }
+      .print-area, .print-area * { visibility: visible; }
+      .print-area { position: absolute; left: 0; top: 0; width: 100%; background: white; padding: 20px; }
+      .print-students ul { list-style: none; padding: 0; }
+      .print-students li { margin: 5px 0; font-size: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="navbar">
+    <button id="printBtn" type="button">🖨 Print</button>
+    <button id="sortAZBtn" type="button">🔤 Sort A–Z</button>
+    <button id="sortZABtn" type="button">🔡 Sort Z–A</button>
+    <button id="saveBtn" type="button">💾 Save</button>
+    <button id="logoutBtn" type="button">🚪 Logout</button>
+  </div>
+
+  <div class="main">
+    <div class="sidebar">
+      <div class="input-area">
+        <input type="file" id="importFile" accept=".csv,.txt" style="margin-top:10px;">
+        <button class="btn" id="importBtn" type="button">📂 Import Students</button>
+      </div>
+      <div id="studentList"></div>
+    </div>
+
+    <div class="classroom" id="classroom"></div>
+  </div>
+
+  <div class="print-area" id="printArea" style="display:none;">
+    <div class="print-students">
+      <ul id="printStudentList"></ul>
+    </div>
+    <div class="classroom" id="printClassroom"></div>
+  </div>
+
+  <script>
+    const classroom = document.getElementById("classroom");
+    const studentListDiv = document.getElementById("studentList");
+    const totalSeats = 50;
+    let students = [];
+    let seatAssignments = {};
+
+    // --- Core UI functions ---
+    function renderStudentList() {
+      studentListDiv.innerHTML = "";
+      students.forEach((student) => {
+        const div = document.createElement("div");
+        div.classList.add("student");
+        div.innerText = student.name;
+        studentListDiv.appendChild(div);
+      });
+    }
+
+    function redrawSeats() {
+      classroom.innerHTML = "";
+      for (let i = 1; i <= totalSeats; i++) {
+        const seat = document.createElement("div");
+        seat.classList.add("seat");
+        if (seatAssignments[i]) {
+          seat.innerText = seatAssignments[i].name;
+          seat.classList.add("occupied");
+        } else {
+          seat.innerText = "Seat " + i;
+        }
+        classroom.appendChild(seat);
+      }
+    }
+
+    // --- Import students from a simple newline file ---
+    function importStudents() {
+      const fileInput = document.getElementById("importFile");
+      const file = fileInput.files[0];
+      if (!file) { alert("Please select a file first."); return; }
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const lines = e.target.result.split("\n").map(line => line.trim()).filter(line => line !== "");
+        for (let name of lines) {
+          // find next empty seat
+          let nextSeat = null;
+          for (let i = 1; i <= totalSeats; i++) {
+            if (!seatAssignments[i]) { nextSeat = i; break; }
+          }
+          if (!nextSeat) { alert("No more seats available! Some students were not added."); break; }
+          const student = { name };
+          students.push(student);
+          seatAssignments[nextSeat] = student;
+        }
+        renderStudentList();
+        redrawSeats();
+      };
+      reader.readAsText(file);
+    }
+
+    // --- Sorting A-Z / Z-A by LAST name ---
+    function sortAlphabetical() {
+      const assignedSeats = Object.keys(seatAssignments).map(num => ({
+        seat: parseInt(num, 10),
+        student: seatAssignments[num]
+      }));
+      assignedSeats.sort((a, b) => {
+        const lastA = a.student.name.trim().split(" ").slice(-1)[0].toLowerCase();
+        const lastB = b.student.name.trim().split(" ").slice(-1)[0].toLowerCase();
+        return lastA.localeCompare(lastB);
+      });
+      seatAssignments = {};
+      assignedSeats.forEach((entry, i) => { seatAssignments[i + 1] = entry.student; });
+      redrawSeats();
+    }
+    function sortReverse() {
+      const assignedSeats = Object.keys(seatAssignments).map(num => ({
+        seat: parseInt(num, 10),
+        student: seatAssignments[num]
+      }));
+      assignedSeats.sort((a, b) => {
+        const lastA = a.student.name.trim().split(" ").slice(-1)[0].toLowerCase();
+        const lastB = b.student.name.trim().split(" ").slice(-1)[0].toLowerCase();
+        return lastB.localeCompare(lastA);
+      });
+      seatAssignments = {};
+      assignedSeats.forEach((entry, i) => { seatAssignments[i + 1] = entry.student; });
+      redrawSeats();
+    }
+
+    // --- Save / Load ---
+    function saveSeats() {
+      localStorage.setItem("seatAssignments", JSON.stringify(seatAssignments));
+      localStorage.setItem("students", JSON.stringify(students));
+      alert("Seating arrangement saved!");
+    }
+
+    function loadSeats() {
+      const savedSeats = localStorage.getItem("seatAssignments");
+      const savedStudents = localStorage.getItem("students");
+      if (savedSeats) seatAssignments = JSON.parse(savedSeats);
+      if (savedStudents) students = JSON.parse(savedStudents);
+      renderStudentList();
+      redrawSeats();
+    }
+
+    // --- Print (uses print area) ---
+    function printDashboard() {
+      const printStudentList = document.getElementById("printStudentList");
+      const printClassroom = document.getElementById("printClassroom");
+      printStudentList.innerHTML = "";
+      printClassroom.innerHTML = "";
+      Object.values(seatAssignments).forEach(student => {
+        const li = document.createElement("li"); li.innerText = student.name; printStudentList.appendChild(li);
+      });
+      for (let i = 1; i <= totalSeats; i++) {
+        const seat = document.createElement("div");
+        seat.classList.add("seat");
+        if (seatAssignments[i]) { seat.innerText = seatAssignments[i].name; seat.classList.add("occupied"); }
+        else { seat.innerText = "Seat " + i; }
+        printClassroom.appendChild(seat);
+      }
+      // temporarily show print area so the print CSS can pick it up
+      document.getElementById('printArea').style.display = 'block';
+      window.print();
+      document.getElementById('printArea').style.display = 'none';
+    }
+
+    // --- Logout: clear login flag and redirect to index.html ---
+    function logout() {
+      try { localStorage.removeItem("loggedIn"); } catch (e) { /* ignore */ }
+      // if you want to also clear saved seating on logout, uncomment:
+      // localStorage.removeItem("seatAssignments"); localStorage.removeItem("students");
+      // Navigate using replace so Back button won't return user to the protected page
+      window.location.replace("index.html");
+    }
+
+    // --- DOM ready: attach listeners and initial checks ---
+    document.addEventListener('DOMContentLoaded', () => {
+      // If not logged in, go to index (login)
+      if (localStorage.getItem("loggedIn") !== "true") {
+        window.location.replace("index.html");
+        return;
+      }
+
+      // Attach listeners
+      document.getElementById('logoutBtn').addEventListener('click', logout);
+      document.getElementById('saveBtn').addEventListener('click', saveSeats);
+      document.getElementById('sortAZBtn').addEventListener('click', sortAlphabetical);
+      document.getElementById('sortZABtn').addEventListener('click', sortReverse);
+      document.getElementById('printBtn').addEventListener('click', printDashboard);
+      document.getElementById('importBtn').addEventListener('click', importStudents);
+
+      // Load saved data (if any)
+      loadSeats();
+    });
+  </script>
+</body>
+</html>

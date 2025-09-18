@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Login & Register</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      background: url("487083505_2992451730929478_7390587764762805568_n.jpg") no-repeat center center fixed;
+      background-size: cover;
+    }
+    .login-box {
+      background: rgba(255, 255, 255, 0.95);
+      padding: 30px;
+      border-radius: 15px;
+      box-shadow: 0px 5px 15px rgba(0,0,0,0.4);
+      width: 320px;
+      text-align: center;
+    }
+    h2 {
+      margin-bottom: 15px;
+    }
+    input {
+      width: 90%;
+      padding: 10px;
+      margin: 10px 0;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+    }
+    button {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 8px;
+      background: #2575fc;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.3s;
+      margin-top: 10px;
+    }
+    button:hover {
+      background: #1a5edb;
+    }
+    .toggle {
+      margin-top: 15px;
+      font-size: 14px;
+      cursor: pointer;
+      color: #2575fc;
+      text-decoration: underline;
+    }
+    .message {
+      margin-top: 10px;
+      font-size: 14px;
+      color: red;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-box">
+    <h2 id="formTitle">Login</h2>
+    <input type="text" id="username" placeholder="Username">
+    <input type="password" id="password" placeholder="Password">
+    <button onclick="handleSubmit()">Login</button>
+    <p class="message" id="message"></p>
+    <p class="toggle" onclick="toggleForm()">Don’t have an account? Register here</p>
+  </div>
+
+  <script>
+    let isLogin = true; // Switch between Login and Register
+
+    // Redirect if already logged in
+    if (localStorage.getItem("loggedIn") === "true") {
+      window.location.replace("dashboard.html");
+    }
+
+    function toggleForm() {
+      isLogin = !isLogin;
+      document.getElementById("formTitle").innerText = isLogin ? "Login" : "Register";
+      document.querySelector("button").innerText = isLogin ? "Login" : "Register";
+      document.querySelector(".toggle").innerText = isLogin 
+        ? "Don’t have an account? Register here" 
+        : "Already have an account? Login here";
+      document.getElementById("message").innerText = "";
+      document.getElementById("username").value = "";
+      document.getElementById("password").value = "";
+    }
+
+    function handleSubmit() {
+      const user = document.getElementById("username").value.trim();
+      const pass = document.getElementById("password").value.trim();
+      const message = document.getElementById("message");
+
+      if (!user || !pass) {
+        message.innerText = "⚠ Please fill in both fields.";
+        return;
+      }
+
+      // Get stored accounts or create empty object
+      let accounts = JSON.parse(localStorage.getItem("accounts")) || {};
+
+      if (isLogin) {
+        // Default admin login
+        if ((user === "admin" && pass === "1234") || (accounts[user] && accounts[user] === pass)) {
+          localStorage.setItem("loggedIn", "true");
+          localStorage.setItem("currentUser", user);
+          window.location.href = "dashboard.html";
+        } else {
+          message.innerText = "❌ Invalid username or password.";
+        }
+      } else {
+        if (accounts[user]) {
+          message.innerText = "⚠ Username already exists. Try another.";
+        } else {
+          accounts[user] = pass; // Save new user
+          localStorage.setItem("accounts", JSON.stringify(accounts));
+          message.style.color = "green";
+          message.innerText = "✅ Account registered! You can now login.";
+          toggleForm(); // Switch back to login
+        }
+      }
+    }
+  </script>
+</body>
+</html>
